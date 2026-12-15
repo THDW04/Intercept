@@ -1,4 +1,3 @@
-
 import * as THREE from 'three'
 import { init, run } from './lib/three-init';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -25,7 +24,9 @@ directionalLight.position.set(5, 10, 5);
 scene.add(directionalLight);
 
 // Resize model
-function resizeModel(model, hauteurVoulue) {
+function resizeModel(model, hauteurVoulue, rotationY = 0) {
+
+    model.rotation.y = rotationY;
 
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3());
@@ -39,7 +40,7 @@ function resizeModel(model, hauteurVoulue) {
     model.position.sub(center);
 }
 
-
+// Types de canard
 const TYPES = {
     duck: {
         path: '/models/ducky.glb',
@@ -47,7 +48,8 @@ const TYPES = {
         count: 5,
         speed: 1,
         zigzag: false,
-        hauteur: 0.7
+        hauteur: 0.7,
+        rotationY: Math.PI / 2
     },
 
     batman: {
@@ -56,7 +58,8 @@ const TYPES = {
         count: 2,
         speed: 1.5,
         zigzag: false,
-        hauteur: 0.8
+        hauteur: 0.8,
+        rotationY: Math.PI / 2
     },
 
     unicorn: {
@@ -65,9 +68,14 @@ const TYPES = {
         count: 1,
         speed: 2.5,
         zigzag: true,
-        hauteur: 0.8
+        hauteur: 0.8,
+        rotationY: Math.PI / 2
     }
 };
+
+// Cibles présentes dans la scène + temps écoulé (utilisés par la boucle d'animation)
+const targets = [];
+let elapsedTime = 0;
 
 const loader = new GLTFLoader();
 
@@ -84,7 +92,7 @@ async function loadTemplates() {
 
             const model = gltf.scene;
 
-            resizeModel(model, data.hauteur);
+            resizeModel(model, data.hauteur, data.rotationY);
 
             return [type, model];
         })
@@ -96,41 +104,11 @@ async function loadTemplates() {
 
 }
 
-// Load models
-
-function loadModel(path, position, hauteur) {
-
-    loader.load(path, (gltf) => {
-
-        const model = gltf.scene;
-
-        resizeModel(model, hauteur);
-
-        model.position.set(
-            position.x,
-            position.y,
-            position.z
-        );
-
-        scene.add(model);
-
-    },
-        undefined,
-        (error) => {
-            console.error('Erreur de chargement :', path, error);
-        });
-
-}
-
 function createTarget(type) {
 
     const group = new THREE.Group();
 
     const model = templates[type].clone();
-
-    // Orientation du modèle
-    // À ajuster selon le sens dans lequel regarde ton canard
-    // model.rotation.y = Math.PI;
 
     group.add(model);
 
@@ -146,32 +124,66 @@ async function startGame() {
 
     await loadTemplates();
 
-    console.log('Modèles chargés :', templates);
+    const positions = [-1.5, -0.75, 0, 0.75, 1.5];
 
-    const duck = createTarget('duck');
-    duck.position.set(-1, 0, 0);
-    scene.add(duck);
+    positions.forEach((y) => {
 
-    const batman = createTarget('batman');
-    batman.position.set(0, 0, 0);
-    scene.add(batman);
+        const duck = createTarget('duck');
+
+        duck.position.set(-4, y, 0);
+        duck.userData.initialY = y;
+
+        scene.add(duck);
+        targets.push(duck);
+
+    });
+
+    const batmanPositions = [-0.5, 0.8];
+
+    batmanPositions.forEach((y) => {
+
+        const batman = createTarget('batman');
+
+        batman.position.set(-4, y, 0);
+        batman.userData.initialY = y;
+
+        scene.add(batman);
+        targets.push(batman);
+
+    });
 
     const unicorn = createTarget('unicorn');
-    unicorn.position.set(1, 0, 0);
+
+    unicorn.position.set(-4, 0, 0);
+    unicorn.userData.initialY = 0;
+
     scene.add(unicorn);
-
-    const animation = (delta) => {
-
-    };
-
-    run(animation);
+    targets.push(unicorn);
 }
 
 startGame().catch(console.error);
 
-/* Animation
+// Animation
 const animation = (delta) => {
+
+    elapsedTime += delta;
+
+    targets.forEach((target) => {
+
+        // Déplacement horizontal
+        target.position.x += target.userData.speed * delta;
+
+        // Déplacement en zigzag
+        if (target.userData.zigzag) {
+
+            target.position.y =
+                target.userData.initialY +
+                Math.sin(elapsedTime * 1.2) * 1.5;
+
+        }
+
+    });
 
 };
 
- run(animation);*/
+run(animation);
